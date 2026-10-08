@@ -231,4 +231,34 @@ defmodule AshSqlite.MigrationTest do
     assert versions() == [1]
     assert sql("SELECT id FROM comments") == [["c"]]
   end
+
+  test "a table that stops being AUTOINCREMENT and becomes one again has one row", %{ctx: ctx} do
+    write_migration(ctx, 1, "create_things", """
+    def up do
+      execute "CREATE TABLE things (id INTEGER PRIMARY KEY AUTOINCREMENT)"
+      execute "INSERT INTO things DEFAULT VALUES"
+      execute "INSERT INTO things DEFAULT VALUES"
+    end
+
+    def down, do: :ok
+    """)
+
+    write_migration(ctx, 2, "there_and_back", """
+    def up do
+      rebuild_table :things do
+        add :id, :integer, primary_key: true
+      end
+
+      rebuild_table :things do
+        add :id, :bigserial, primary_key: true
+      end
+    end
+
+    def down, do: :ok
+    """)
+
+    migrate(ctx)
+
+    assert [["things", 2]] = sql("SELECT name, seq FROM sqlite_sequence")
+  end
 end
