@@ -140,6 +140,40 @@ defmodule AshSqlite.MultiTenancyTest do
     end
   end
 
+  test "a rebuild_table migration runs in a tenant and keeps its rows", %{dir: dir} do
+    migrations = Path.join(dir, "migrations")
+    File.mkdir_p!(migrations)
+
+    File.write!(Path.join(migrations, "20260101000000_rebuild_posts.exs"), """
+    defmodule AshSqlite.Test.MultiTenancyMigrations.RebuildPosts do
+      use AshSqlite.Migration
+
+      def up do
+        create table(:posts, primary_key: false) do
+          add :id, :text, primary_key: true
+          add :title, :text
+        end
+
+        execute "INSERT INTO posts (id, title) VALUES ('p', 'hello')"
+
+        rebuild_table :posts do
+          add :id, :text, primary_key: true
+          add :title, :text
+          add :note, :text, default: "x"
+        end
+      end
+
+      def down, do: :ok
+    end
+    """)
+
+    start_repo(Path.join(dir, "tenants"), migrations_path: migrations)
+    instance = MultiTenancyRepo.tenant_repo("acme", %{})
+
+    assert Ecto.Adapters.SQL.query!(instance, "SELECT id, title, note FROM posts", []).rows ==
+             [["p", "hello", "x"]]
+  end
+
   test "killing the repo supervisor takes tenants and instances with it", %{dir: dir} do
     supervisor = start_repo(dir)
     instance = MultiTenancyRepo.tenant_repo("acme", %{})
