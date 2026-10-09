@@ -58,6 +58,36 @@ end
 
 The rebuild runs in one transaction with foreign keys off, and changes nothing if it fails.
 
+The custom statements of the resource are dropped (their `down`) before the rebuild and recreated (their `up`) after it, so what they hold is lost. That suits what can be dropped and recreated without losing anything, such as a trigger, a view or an index, and a full-text index, which is rebuilt from its table. Data that exists nowhere else does not belong in a custom statement. The full-text index needs a command that you add to the generated migration, after the statement's `up`:
+
+```elixir
+statement :items_fts do
+  up "CREATE VIRTUAL TABLE items_fts USING fts5(name, content='items', content_rowid='rowid')"
+  down "DROP TABLE items_fts"
+end
+```
+
+```elixir
+def up do
+  # SQLite cannot change `items` in place, so it is rebuilt ... Changes:
+  # ...
+  execute("""
+  DROP TABLE items_fts
+  """)
+
+  rebuild_table :items do
+    add :id, :uuid, null: false, primary_key: true
+    add :name, :text
+  end
+
+  execute("""
+  CREATE VIRTUAL TABLE items_fts USING fts5(name, content='items', content_rowid='rowid')
+  """)
+
+  execute("INSERT INTO items_fts(items_fts) VALUES('rebuild')")  # added
+end
+```
+
 ### Regenerating Migrations
 
 Often, you will run into a situation where you want to make a slight change to a resource after you've already generated and run migrations. If you are using git and would like to undo those changes, then regenerate the migrations, this script may prove useful:
