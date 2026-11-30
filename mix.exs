@@ -147,9 +147,9 @@ defmodule AshSqlite.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:ecto_sql, "~> 3.13"},
-      {:ecto_sqlite3, "~> 0.12"},
-      {:ecto_libsql, "~> 0.9", optional: true},
+      {:ecto_sql, "~> 3.15"},
+      {:ecto_sqlite3, "~> 0.27"},
+      {:ecto_libsql, "~> 0.10", optional: true},
       {:ecto, "~> 3.13"},
       {:jason, "~> 1.0"},
       {:ash, ash_version("~> 3.37 and >= 3.37.2")},
