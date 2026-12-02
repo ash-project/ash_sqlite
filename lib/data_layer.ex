@@ -1096,6 +1096,20 @@ defmodule AshSqlite.DataLayer do
      end)}
   end
 
+  # Turso error handler (ex_turso's Ecto.Adapters.Turso raises Turso.Error with the
+  # same SQLite constraint message format, so re-dispatch through the Exqlite clauses)
+  if Code.ensure_loaded?(Turso.Error) do
+    defp handle_raised_error(
+           %Turso.Error{message: message},
+           stacktrace,
+           context,
+           resource
+         )
+         when is_binary(message) do
+      handle_raised_error(%Exqlite.Error{message: message}, stacktrace, context, resource)
+    end
+  end
+
   # libSQL error handlers (ecto_libsql uses EctoLibSql.Error instead of Exqlite.Error,
   # but the message format is identical since both are SQLite-compatible)
   if Code.ensure_loaded?(EctoLibSql.Error) do
