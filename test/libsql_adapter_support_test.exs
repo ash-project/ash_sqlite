@@ -12,10 +12,17 @@
 defmodule AshSqlite.LibSqlAdapterSupportTest do
   use ExUnit.Case, async: true
 
+  # The shared test repos follow ASH_SQLITE_ADAPTER, so check the default on a repo
+  # that sets no :adapter.
+  defmodule DefaultAdapterRepo do
+    use AshSqlite.Repo, otp_app: :ash_sqlite
+
+    def min_sqlite_version, do: %Version{major: 3, minor: 38, patch: 0}
+  end
+
   describe "verify_repo transformer" do
     test "accepts Ecto.Adapters.SQLite3 (backwards compatible)" do
-      # The existing TestRepo uses SQLite3 and should still pass
-      assert AshSqlite.TestRepo.__adapter__() == Ecto.Adapters.SQLite3
+      assert DefaultAdapterRepo.__adapter__() == Ecto.Adapters.SQLite3
     end
 
     test "accepted adapters list includes both SQLite3 and LibSql" do
@@ -27,8 +34,7 @@ defmodule AshSqlite.LibSqlAdapterSupportTest do
 
   describe "repo macro :adapter option" do
     test "defaults to Ecto.Adapters.SQLite3 when no adapter specified" do
-      # TestRepo uses `use AshSqlite.Repo, otp_app: :ash_sqlite` with no :adapter
-      assert AshSqlite.TestRepo.__adapter__() == Ecto.Adapters.SQLite3
+      assert DefaultAdapterRepo.__adapter__() == Ecto.Adapters.SQLite3
     end
   end
 

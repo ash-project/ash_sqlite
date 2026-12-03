@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sqlite-adapter: ["sqlite3", "libsql"]
+        sqlite-adapter: ["sqlite3", "libsql", "turso"]
     uses: ash-project/ash/.github/workflows/ash-ci.yml@main
     with:
       sqlite: true

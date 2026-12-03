@@ -5,7 +5,8 @@
 defmodule AshSqlite.DevTestRepo do
   @moduledoc false
   use AshSqlite.Repo,
-    otp_app: :ash_sqlite
+    otp_app: :ash_sqlite,
+    adapter: Application.compile_env(:ash_sqlite, :test_adapter, Ecto.Adapters.SQLite3)
 
   def on_transaction_begin(data) do
     send(self(), data)
