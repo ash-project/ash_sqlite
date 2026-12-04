@@ -835,6 +835,7 @@ defmodule AshSqlite.FilterTest do
   end
 
   describe "like" do
+    @tag :case_sensitive_like
     test "like builds and matches" do
       Post
       |> Ash.Changeset.for_create(:create, %{title: "MaTcH"})

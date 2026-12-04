@@ -27,6 +27,15 @@ if Mix.env() == :test do
   config :ash, :default_string_length_count, :codepoints
   config :ash, :warn_on_transaction_hooks?, false
 
+  # The adapter every test repo is compiled with. CI runs the whole suite on
+  # Turso by setting ASH_SQLITE_ADAPTER=turso (see .github/workflows/elixir.yml).
+  config :ash_sqlite,
+         :test_adapter,
+         if(System.get_env("ASH_SQLITE_ADAPTER") == "turso",
+           do: Ecto.Adapters.Turso,
+           else: Ecto.Adapters.SQLite3
+         )
+
   config :ash_sqlite, AshSqlite.TestRepo,
     database: Path.join(__DIR__, "../test/test.db"),
     pool_size: 1,

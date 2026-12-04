@@ -6,7 +6,9 @@ defmodule AshSqlite.TenantTestRepo do
   @moduledoc """
   A tenant repo, started per tenant as an anonymous instance rather than under its own name.
   """
-  use AshSqlite.Repo, otp_app: :ash_sqlite
+  use AshSqlite.Repo,
+    otp_app: :ash_sqlite,
+    adapter: Application.compile_env(:ash_sqlite, :test_adapter, Ecto.Adapters.SQLite3)
 
   def min_sqlite_version do
     %Version{major: 3, minor: 38, patch: 0}

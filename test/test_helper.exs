@@ -2,7 +2,14 @@
 #
 # SPDX-License-Identifier: MIT
 
-ExUnit.start()
+# Turso accepts `PRAGMA case_sensitive_like` but ignores it, so LIKE stays
+# case-insensitive: https://github.com/tursodatabase/turso/issues/12109
+exclude =
+  if Application.get_env(:ash_sqlite, :test_adapter) == Ecto.Adapters.Turso,
+    do: [:case_sensitive_like],
+    else: []
+
+ExUnit.start(exclude: exclude)
 ExUnit.configure(stacktrace_depth: 100)
 
 AshSqlite.TestRepo.start_link()
