@@ -17,9 +17,8 @@ defmodule AshSqlite.Verifiers.VerifyRepo do
       match?({:error, _}, Code.ensure_compiled(repo)) ->
         {:error, "Could not find repo module #{repo}"}
 
-      repo.__adapter__() not in [Ecto.Adapters.SQLite3, Ecto.Adapters.LibSql, Ecto.Adapters.Turso] ->
-        {:error,
-         "Expected a repo using `Ecto.Adapters.SQLite3`, `Ecto.Adapters.LibSql` or `Ecto.Adapters.Turso`"}
+      repo.__adapter__() not in [Ecto.Adapters.SQLite3, Ecto.Adapters.Turso] ->
+        {:error, "Expected a repo using `Ecto.Adapters.SQLite3` or `Ecto.Adapters.Turso`"}
 
       true ->
         :ok
