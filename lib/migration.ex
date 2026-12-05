@@ -21,11 +21,12 @@ defmodule AshSqlite.Migration do
 
   `use AshSqlite.Migration` does what `use Ecto.Migration` does, and adds what makes a rebuild
   safe: foreign keys are off while it runs (dropping a table would otherwise run the `ON DELETE`
-  actions of the tables that point to it) and they are checked before it commits. A rebuild
-  either completes or changes nothing.
+  actions of the tables that point to it) and the rebuilt tables, and the tables that point to
+  them, are checked before it commits. A rebuild either completes or changes nothing.
   """
 
   @pragmas_key :ash_sqlite_rebuild_pragmas
+  @rebuilt_key :ash_sqlite_rebuilt_tables
 
   @doc false
   defmacro __using__(_opts) do
@@ -65,7 +66,13 @@ defmodule AshSqlite.Migration do
   def __check_can_rebuild__(repo, table) do
     check_foreign_keys_off!(repo, table)
     check_in_transaction!(repo, table)
+    remember_rebuilt(table)
   end
+
+  defp remember_rebuilt(table),
+    do: Process.put(@rebuilt_key, [to_string(table) | Process.get(@rebuilt_key, [])])
+
+  defp take_rebuilt, do: Process.delete(@rebuilt_key) || []
 
   # Ecto does not run the callbacks for a migration without a transaction
   # (`@disable_ddl_transaction true`), and dropping a table with foreign keys on deletes
@@ -220,13 +227,29 @@ defmodule AshSqlite.Migration do
 
   @doc false
   def __check_foreign_keys__(repo) do
-    case quiet!(repo, "PRAGMA foreign_key_check") do
-      %{rows: []} ->
-        :ok
+    rebuilt = take_rebuilt()
 
-      %{rows: rows} ->
-        raise "foreign key check failed after rebuilding tables (table, rowid, parent, constraint): " <>
-                inspect(rows)
+    violations =
+      (rebuilt ++ referencing(repo, rebuilt))
+      |> Enum.uniq_by(&String.downcase/1)
+      |> Enum.flat_map(&quiet!(repo, "PRAGMA foreign_key_check(#{quote_name(&1)})").rows)
+
+    if violations != [] do
+      raise "foreign key check failed after rebuilding tables (table, rowid, parent, constraint): " <>
+              inspect(violations)
     end
+  end
+
+  defp referencing(repo, tables) do
+    Enum.flat_map(tables, fn table ->
+      %{rows: rows} =
+        quiet!(
+          repo,
+          ~s|SELECT m.name FROM sqlite_master m, pragma_foreign_key_list(m.name) f WHERE m.type = 'table' AND f."table" = ? COLLATE NOCASE|,
+          [table]
+        )
+
+      List.flatten(rows)
+    end)
   end
 end

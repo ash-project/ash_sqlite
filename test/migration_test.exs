@@ -183,6 +183,75 @@ defmodule AshSqlite.MigrationTest do
     assert leftovers() == []
   end
 
+  @tag repo_config: [pool_size: 1]
+  test "a foreign key that is violated in a table it does not touch does not stop it", %{ctx: ctx} do
+    blog(ctx)
+    sql("CREATE TABLE owners (id TEXT PRIMARY KEY)")
+    sql("CREATE TABLE pets (id TEXT PRIMARY KEY, owner_id TEXT REFERENCES owners(id))")
+    sql("PRAGMA foreign_keys = OFF")
+    sql("INSERT INTO pets (id, owner_id) VALUES ('orphan', 'nobody')")
+
+    write_migration(ctx, 2, "anything", """
+    def up do
+      rebuild_table :posts do
+        add :id, :text, primary_key: true
+        add :title, :text
+        add :subtitle, :text
+      end
+    end
+
+    def down, do: :ok
+    """)
+
+    migrate(ctx)
+
+    assert versions() == [1, 2]
+  end
+
+  @tag repo_config: [pool_size: 1]
+  test "a table that points at the rebuilt one is checked, whatever the case of its reference",
+       %{ctx: ctx} do
+    blog(ctx)
+    sql("CREATE TABLE notes (id TEXT PRIMARY KEY, post_id TEXT REFERENCES Posts(id))")
+    sql("PRAGMA foreign_keys = OFF")
+    sql("INSERT INTO notes (id, post_id) VALUES ('orphan', 'nobody')")
+
+    write_migration(ctx, 2, "anything", """
+    def up do
+      rebuild_table :posts do
+        add :id, :text, primary_key: true
+        add :title, :text
+        add :subtitle, :text
+      end
+    end
+
+    def down, do: :ok
+    """)
+
+    assert migrate_error(ctx) =~ "foreign key check failed"
+    assert versions() == [1]
+  end
+
+  @tag repo_config: [pool_size: 1]
+  test "the foreign keys of the rebuilt table itself are checked", %{ctx: ctx} do
+    blog(ctx)
+
+    write_migration(ctx, 2, "wrong_posts", """
+    def up do
+      rebuild_table :comments, copy: [post_id: "'nobody'"] do
+        add :id, :text, primary_key: true
+        add :post_id, references(:posts, type: :text, on_delete: :delete_all)
+      end
+    end
+
+    def down, do: :ok
+    """)
+
+    assert migrate_error(ctx) =~ "foreign key check failed"
+    assert versions() == [1]
+    assert leftovers() == []
+  end
+
   test "a migration without a transaction refuses, rather than drop with foreign keys on", %{
     ctx: ctx
   } do
