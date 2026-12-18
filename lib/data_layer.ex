@@ -1096,59 +1096,79 @@ defmodule AshSqlite.DataLayer do
      end)}
   end
 
-  # libSQL error handlers (ecto_libsql uses EctoLibSql.Error instead of Exqlite.Error,
-  # but the message format is identical since both are SQLite-compatible)
-  if Code.ensure_loaded?(EctoLibSql.Error) do
+  # Turso error handlers (ex_turso's Ecto.Adapters.Turso raises Turso.Error with the
+  # same SQLite constraint message format, so re-dispatch through the Exqlite clauses)
+  if Code.ensure_loaded?(Turso.Error) do
+    # Turso names the index for some unique violations ("UNIQUE constraint failed:
+    # index 'posts_uniq_index'") where SQLite lists the columns. Translate the index
+    # name back into SQLite's "table.column, ..." form.
     defp handle_raised_error(
-           %EctoLibSql.Error{message: "FOREIGN KEY constraint failed"},
+           %Turso.Error{message: "UNIQUE constraint failed: index '" <> index} = error,
            stacktrace,
            context,
            resource
          ) do
-      handle_raised_error(
-        Ash.Error.Changes.InvalidChanges.exception(
-          fields: Ash.Resource.Info.primary_key(resource),
-          message: "referenced something that does not exist"
-        ),
-        stacktrace,
-        context,
-        resource
-      )
+      index_name = String.trim_trailing(index, "'")
+
+      case unique_index_fields(resource, index_name) do
+        nil ->
+          {:error, Ash.Error.to_ash_error(error, stacktrace)}
+
+        fields ->
+          table = AshSqlite.DataLayer.Info.table(resource)
+          columns = Enum.map_join(fields, ", ", &"#{table}.#{&1}")
+
+          handle_raised_error(
+            %Exqlite.Error{message: "UNIQUE constraint failed: " <> columns},
+            stacktrace,
+            context,
+            resource
+          )
+      end
     end
 
     defp handle_raised_error(
-           %EctoLibSql.Error{message: "UNIQUE constraint failed: " <> fields},
-           _stacktrace,
-           _context,
+           %Turso.Error{message: message},
+           stacktrace,
+           context,
            resource
-         ) do
-      names =
-        fields
-        |> String.split(", ")
-        |> Enum.map(fn field ->
-          field |> String.split(".", trim: true) |> Enum.drop(1) |> Enum.at(0)
-        end)
-        |> Enum.map(fn field ->
-          Ash.Resource.Info.attribute(resource, field)
-        end)
-        |> Enum.reject(&is_nil/1)
-        |> Enum.map(fn %{name: name} -> name end)
-
-      message = find_constraint_message(resource, names)
-
-      {:error,
-       names
-       |> Enum.map(fn name ->
-         Ash.Error.Changes.InvalidAttribute.exception(
-           field: name,
-           message: message
          )
-       end)}
+         when is_binary(message) do
+      handle_raised_error(%Exqlite.Error{message: message}, stacktrace, context, resource)
     end
   end
 
   defp handle_raised_error(error, stacktrace, _ecto_changeset, _resource) do
     {:error, Ash.Error.to_ash_error(error, stacktrace)}
+  end
+
+  if Code.ensure_loaded?(Turso.Error) do
+    # Maps a unique index name (custom index or identity) back to its fields.
+    defp unique_index_fields(resource, index_name) do
+      table = AshSqlite.DataLayer.Info.table(resource)
+
+      custom_index =
+        resource
+        |> AshSqlite.DataLayer.Info.custom_indexes()
+        |> Enum.find(&(to_string(AshSqlite.CustomIndex.name(table, &1)) == index_name))
+
+      identity =
+        resource
+        |> Ash.Resource.Info.identities()
+        |> Enum.find(fn identity ->
+          name =
+            AshSqlite.DataLayer.Info.identity_index_names(resource)[identity.name] ||
+              "#{table}_#{identity.name}_index"
+
+          name == index_name
+        end)
+
+      cond do
+        custom_index -> custom_index.fields
+        identity -> identity.keys
+        true -> nil
+      end
+    end
   end
 
   defp find_constraint_message(resource, names) do

@@ -265,6 +265,7 @@ defmodule AshSqlite.CalculationTest do
              |> Map.get(:stuff_key)
   end
 
+  @tag :case_sensitive_like
   test "contains uses instr" do
     Post
     |> Ash.Changeset.for_create(:create, %{
@@ -302,6 +303,7 @@ defmodule AshSqlite.CalculationTest do
            |> Ash.read_one!()
   end
 
+  @tag :case_sensitive_like
   test "string_starts_with with CiString matches case-insensitively" do
     Post
     |> Ash.Changeset.for_create(:create, %{
@@ -347,6 +349,7 @@ defmodule AshSqlite.CalculationTest do
            |> Ash.read_one!()
   end
 
+  @tag :case_sensitive_like
   test "string_ends_with with CiString matches case-insensitively" do
     Post
     |> Ash.Changeset.for_create(:create, %{

@@ -12,7 +12,8 @@ defmodule AshSqlite.TransactionTestRepo do
   two repos rather than two resources.
   """
   use AshSqlite.Repo,
-    otp_app: :ash_sqlite
+    otp_app: :ash_sqlite,
+    adapter: Application.compile_env(:ash_sqlite, :test_adapter, Ecto.Adapters.SQLite3)
 
   def write_transactions?, do: true
 

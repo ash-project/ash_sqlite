@@ -16,7 +16,9 @@ defmodule AshSqlite.MultiTenancyTest do
 
   defmodule NoCallbackRepo do
     @moduledoc false
-    use AshSqlite.Repo, otp_app: :ash_sqlite
+    use AshSqlite.Repo,
+      otp_app: :ash_sqlite,
+      adapter: Application.compile_env(:ash_sqlite, :test_adapter, Ecto.Adapters.SQLite3)
 
     def min_sqlite_version, do: %Version{major: 3, minor: 38, patch: 0}
   end
