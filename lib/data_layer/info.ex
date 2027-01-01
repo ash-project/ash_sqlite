@@ -33,6 +33,15 @@ defmodule AshSqlite.DataLayer.Info do
     repo(resource, :mutate).write_transactions?()
   end
 
+  @doc """
+  Whether expressions on this resource may raise errors.
+
+  Declared on the repo, via `c:AshSqlite.Repo.expr_error?/0`.
+  """
+  def expr_error?(resource) do
+    repo(resource, :mutate).expr_error?()
+  end
+
   defp inline_fn?(fun, resource) do
     {:module, module} = Function.info(fun, :module)
 

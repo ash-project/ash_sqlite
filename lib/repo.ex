@@ -38,6 +38,25 @@ defmodule AshSqlite.Repo do
   @callback write_transactions?() :: boolean()
 
   @doc """
+  Whether expressions on this repo's resources may raise errors, via `error/2`. Defaults to `true`.
+
+  This lets Ash check validations, and things like `AshStateMachine`'s `transition_state`,
+  against the stored row as part of the `UPDATE`, instead of against the record in memory.
+
+  It was added, on by default, in 0.4. Compared to earlier versions:
+
+  - Update actions with `require_atomic? true` (the default) that can't be done atomically
+    return `Ash.Error.Framework.MustBeAtomic`, instead of silently running non-atomically.
+    Set `require_atomic? false` on those actions.
+  - Bulk updates and destroys no longer default to the `:stream` strategy.
+  - Unauthorized updates and destroys return a forbidden error by default, where they would
+    otherwise have been filtered out.
+
+  Override it to return `false` to keep the earlier behavior.
+  """
+  @callback expr_error?() :: boolean()
+
+  @doc """
   The repo instance, a pid or a registered name, that `tenant`'s statements run on.
 
   Implementing this makes the repo a tenant repo, for `strategy :context`: each
@@ -91,6 +110,7 @@ defmodule AshSqlite.Repo do
       def installed_extensions, do: []
       def migrations_path, do: nil
       def write_transactions?, do: false
+      def expr_error?, do: true
       def override_migration_type(type), do: type
 
       def init(_, config) do
@@ -206,7 +226,8 @@ defmodule AshSqlite.Repo do
       defoverridable init: 2,
                      installed_extensions: 0,
                      override_migration_type: 1,
-                     write_transactions?: 0
+                     write_transactions?: 0,
+                     expr_error?: 0
     end
   end
 end

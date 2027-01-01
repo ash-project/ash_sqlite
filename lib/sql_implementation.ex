@@ -388,6 +388,34 @@ defmodule AshSqlite.SqlImplementation do
     {:ok, expr, acc}
   end
 
+  def expr(
+        query,
+        %Ash.Query.Function.Error{arguments: [exception, input], embedded?: pred_embedded?},
+        bindings,
+        embedded?,
+        acc,
+        type
+      ) do
+    unless Keyword.keyword?(input) || is_map(input) do
+      raise ArgumentError, "Input expression to `error` must be a map or keyword list"
+    end
+
+    {expr, acc} =
+      AshSql.Expr.dynamic_expr(
+        query,
+        %Ash.Query.Function.Fragment{
+          embedded?: pred_embedded?,
+          arguments: AshSqlite.ExprError.fragment_arguments(exception, input)
+        },
+        bindings,
+        embedded?,
+        type,
+        %{acc | has_error?: true}
+      )
+
+    {:ok, expr, acc}
+  end
+
   # Handle comparisons involving map values - SQLite has no structural JSON
   # equality, so we compile the literal map into a conjunction of json_type/
   # json_extract checks. Comparing serialized JSON text is not enough: the

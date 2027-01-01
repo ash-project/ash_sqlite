@@ -6,6 +6,7 @@ defmodule AshSqlite.Test.UpdateTest do
   use AshSqlite.RepoCase, async: false
   alias AshSqlite.Test.Post
 
+  import Ash.Expr
   require Ash.Query
 
   test "updating a map attribute with update_timestamp works" do
@@ -112,5 +113,21 @@ defmodule AshSqlite.Test.UpdateTest do
 
     assert post_2.id == id_2
     assert post_2.title == "new_post_2"
+  end
+
+  test "an update with nothing to set still respects the changeset's filter" do
+    post = Ash.create!(Post, %{title: "stale"})
+    Ash.update!(post, %{title: "changed"})
+
+    update = fn title ->
+      post
+      |> Ash.Changeset.for_update(:update, %{})
+      |> Ash.Changeset.filter(expr(title == ^title))
+      |> then(&AshSqlite.DataLayer.update(Post, &1))
+    end
+
+    assert {:error, %Ash.Error.Changes.StaleRecord{}} = update.("stale")
+    assert {:ok, %{id: id}} = update.("changed")
+    assert id == post.id
   end
 end

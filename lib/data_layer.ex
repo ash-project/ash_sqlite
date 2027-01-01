@@ -450,6 +450,7 @@ defmodule AshSqlite.DataLayer do
   def can?(_, {:lock, _}), do: false
 
   def can?(resource, :transact), do: AshSqlite.DataLayer.Info.write_transactions?(resource)
+  def can?(resource, :expr_error), do: AshSqlite.DataLayer.Info.expr_error?(resource)
   def can?(_, :composite_primary_key), do: true
   def can?(_, {:atomic, :update}), do: true
   def can?(_, {:atomic, :upsert}), do: true
@@ -1138,6 +1139,18 @@ defmodule AshSqlite.DataLayer do
     end
   end
 
+  defp handle_raised_error(%Exqlite.Error{message: message} = error, stacktrace, _, _)
+       when is_binary(message) do
+    case AshSqlite.ExprError.parse(message) do
+      {:ok, error} ->
+        # SQLite only undoes the failed statement, so an enclosing transaction is still usable
+        {:error, :no_rollback, error}
+
+      :error ->
+        {:error, Ash.Error.to_ash_error(error, stacktrace)}
+    end
+  end
+
   defp handle_raised_error(error, stacktrace, _ecto_changeset, _resource) do
     {:error, Ash.Error.to_ash_error(error, stacktrace)}
   end
@@ -1640,6 +1653,9 @@ defmodule AshSqlite.DataLayer do
 
       {:error, error} ->
         {:error, error}
+
+      {:error, :no_rollback, error} ->
+        {:error, :no_rollback, error}
     end
   end
 
@@ -1785,17 +1801,12 @@ defmodule AshSqlite.DataLayer do
             {:empty, query} ->
               if options[:return_records?] do
                 if changeset.context[:data_layer][:use_atomic_update_data?] do
-                  case query.__ash_bindings__ do
-                    %{expression_accumulator: %AshSql.Expr.ExprInfo{has_error?: true}} ->
-                      # if the query could produce an error
-                      # we must run it even if we will just be returning the original data.
-                      repo.all(query, repo_opts)
-
-                    _ ->
-                      :ok
+                  # the query's filter may exclude the record, or it could produce an error,
+                  # so we must run it even if we will just be returning the original data.
+                  case repo.all(query, repo_opts) do
+                    [] -> {:ok, []}
+                    _ -> {:ok, [changeset.data]}
                   end
-
-                  {:ok, [changeset.data]}
                 else
                   {:ok, repo.all(query, repo_opts)}
                 end

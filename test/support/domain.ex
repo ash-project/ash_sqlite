@@ -25,6 +25,7 @@ defmodule AshSqlite.Test.Domain do
     resource(AshSqlite.Test.Organization)
     resource(AshSqlite.Test.Manager)
     resource(AshSqlite.Test.Device)
+    resource(AshSqlite.Test.ExprErrorPost)
   end
 
   authorization do
