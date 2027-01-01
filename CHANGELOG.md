@@ -11,6 +11,31 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v0.4.0](https://github.com/ash-project/ash_sqlite/compare/v0.3.1...v0.4.0) (2027-01-01)
+### Breaking Changes:
+
+* support `error/2` in expressions
+
+BREAKING CHANGE: update actions that can't be done atomically now return
+
+`MustBeAtomic` unless they set `require_atomic? false`. Bulk updates and
+
+destroys no longer default to the `:stream` strategy, and unauthorized ones
+
+return a forbidden error by default instead of being filtered out. Define
+
+`expr_error?/0` as `false` on your repo to keep the old behavior. by Zach Daniel
+
+
+
+### Improvements:
+
+* support ex_turso (Ecto.Adapters.Turso) as an adapter (#252) by Beagle Software
+
+### Bug Fixes:
+
+* check the changeset filter when an update has nothing to set by Zach Daniel
+
 ## [v0.3.1](https://github.com/ash-project/ash_sqlite/compare/v0.3.0...v0.3.1) (2026-10-26)
 
 
